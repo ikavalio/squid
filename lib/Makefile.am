@@ -17,6 +17,10 @@ if ENABLE_SSPI
 SUBDIRS += sspi
 endif
 
+if ENABLE_LIBLDAP
+SUBDIRS += ldap
+endif
+
 install: all
 install-strip: all
 

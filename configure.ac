@@ -1209,6 +1209,9 @@ SQUID_CHECK_LIB_WORKS(ldap,[
   SQUID_CHECK_LDAP_API
 ])
 
+dnl lib/ldap is only built when an LDAP library is available
+AM_CONDITIONAL(ENABLE_LIBLDAP, test "x$LIBLDAP_LIBS" != "x")
+
 SQUID_AUTO_LIB(sasl,[Cyrus SASL],[LIBSASL])
 SQUID_CHECK_LIB_WORKS([sasl],[
   PKG_CHECK_MODULES([LIBSASL],[libsasl2],[:],[:])
@@ -2490,6 +2493,7 @@ AC_CONFIG_FILES([
 	errors/Makefile
 	icons/Makefile
 	lib/Makefile
+	lib/ldap/Makefile
 	lib/ntlmauth/Makefile
 	lib/snmplib/Makefile
 	lib/sspi/Makefile
