@@ -13,6 +13,7 @@ EXTRA_DIST		= basic_ldap_auth.8 required.m4
 basic_ldap_auth_SOURCES = basic_ldap_auth.cc
 
 basic_ldap_auth_LDADD = \
+	$(top_builddir)/lib/ldap/libldaputil.la \
 	$(top_builddir)/lib/libmiscencoding.la \
 	$(COMPAT_LIB) \
 	$(LIBLDAP_LIBS)
