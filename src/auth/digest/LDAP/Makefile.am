@@ -16,6 +16,7 @@ digest_ldap_auth_SOURCES = \
 	ldap_backend.h
 
 digest_ldap_auth_LDADD= \
+	$(top_builddir)/lib/ldap/libldaputil.la \
 	$(top_builddir)/lib/libmiscencoding.la \
 	$(COMPAT_LIB) \
 	$(LIBLDAP_LIBS) \
