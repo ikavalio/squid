@@ -13,6 +13,7 @@ man_MANS= ext_ldap_group_acl.8
 ext_ldap_group_acl_SOURCES = \
 	ext_ldap_group_acl.cc
 ext_ldap_group_acl_LDADD= \
+	$(top_builddir)/lib/ldap/libldaputil.la \
 	$(top_builddir)/lib/libmiscencoding.la \
 	$(COMPAT_LIB) \
 	$(LIBLDAP_LIBS) \

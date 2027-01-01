@@ -43,8 +43,6 @@
 #include "rfc1738.h"
 #include "util.h"
 
-#define LDAP_DEPRECATED 1
-
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -53,43 +51,7 @@
 #include <memory>
 #include <sstream>
 
-#if _SQUID_WINDOWS_ && !_SQUID_CYGWIN_
-
-#define snprintf _snprintf
-#include <windows.h>
-#include <winldap.h>
-#ifndef LDAPAPI
-#define LDAPAPI __cdecl
-#endif
-#ifdef LDAP_VERSION3
-#ifndef LDAP_OPT_X_TLS
-#define LDAP_OPT_X_TLS 0x6000
-#endif
-/* Some tricks to allow dynamic bind with ldap_start_tls_s entry point at
- * run time.
- */
-#undef ldap_start_tls_s
-#if LDAP_UNICODE
-#define LDAP_START_TLS_S "ldap_start_tls_sW"
-typedef WINLDAPAPI ULONG(LDAPAPI * PFldap_start_tls_s) (IN PLDAP, OUT PULONG, OUT LDAPMessage **, IN PLDAPControlW *, IN PLDAPControlW *);
-#else
-#define LDAP_START_TLS_S "ldap_start_tls_sA"
-typedef WINLDAPAPI ULONG(LDAPAPI * PFldap_start_tls_s) (IN PLDAP, OUT PULONG, OUT LDAPMessage **, IN PLDAPControlA *, IN PLDAPControlA *);
-#endif /* LDAP_UNICODE */
-PFldap_start_tls_s Win32_ldap_start_tls_s;
-#define ldap_start_tls_s(l,s,c) Win32_ldap_start_tls_s(l, nullptr, nullptr,s,c)
-#endif /* LDAP_VERSION3 */
-
-#else
-
-#if HAVE_LBER_H
-#include <lber.h>
-#endif
-#if HAVE_LDAP_H
-#include <ldap.h>
-#endif
-
-#endif
+#include "ldap/ldap.h"
 
 #define PROGRAM_NAME "ext_ldap_group_acl"
 #define PROGRAM_VERSION "2.18"
@@ -123,98 +85,6 @@ static int version = -1;
 static int searchLDAP(LDAP * ld, char *group, char *user, char *extension_dn);
 
 static int readSecret(const char *filename);
-
-/* Yuck.. we need to glue to different versions of the API */
-
-#ifndef LDAP_NO_ATTRS
-#define LDAP_NO_ATTRS "1.1"
-#endif
-
-#if defined(LDAP_API_VERSION) && LDAP_API_VERSION > 1823
-static int
-squid_ldap_errno(LDAP * ld)
-{
-    int err = 0;
-    ldap_get_option(ld, LDAP_OPT_ERROR_NUMBER, &err);
-    return err;
-}
-static void
-squid_ldap_set_aliasderef(LDAP * ld, int deref)
-{
-    ldap_set_option(ld, LDAP_OPT_DEREF, &deref);
-}
-static void
-squid_ldap_set_referrals(LDAP * ld, int referrals)
-{
-    int *value = static_cast<int*>(referrals ? LDAP_OPT_ON :LDAP_OPT_OFF);
-    ldap_set_option(ld, LDAP_OPT_REFERRALS, value);
-}
-static void
-squid_ldap_set_timelimit(LDAP * ld, int aTimeLimit)
-{
-    ldap_set_option(ld, LDAP_OPT_TIMELIMIT, &aTimeLimit);
-}
-static void
-squid_ldap_set_connect_timeout(LDAP * ld, int aTimeLimit)
-{
-#if defined(LDAP_OPT_NETWORK_TIMEOUT)
-    struct timeval tv;
-    tv.tv_sec = aTimeLimit;
-    tv.tv_usec = 0;
-    ldap_set_option(ld, LDAP_OPT_NETWORK_TIMEOUT, &tv);
-#elif defined(LDAP_X_OPT_CONNECT_TIMEOUT)
-    aTimeLimit *= 1000;
-    ldap_set_option(ld, LDAP_X_OPT_CONNECT_TIMEOUT, &aTimeLimit);
-#endif
-}
-static void
-squid_ldap_memfree(char *p)
-{
-    ldap_memfree(p);
-}
-
-#else
-static int
-squid_ldap_errno(LDAP * ld)
-{
-    return ld->ld_errno;
-}
-static void
-squid_ldap_set_aliasderef(LDAP * ld, int deref)
-{
-    ld->ld_deref = deref;
-}
-static void
-squid_ldap_set_referrals(LDAP * ld, int referrals)
-{
-    if (referrals)
-        ld->ld_options |= LDAP_OPT_REFERRALS;
-    else
-        ld->ld_options &= ~LDAP_OPT_REFERRALS;
-}
-static void
-squid_ldap_set_timelimit(LDAP * ld, int timelimit)
-{
-    ld->ld_timelimit = timelimit;
-}
-static void
-squid_ldap_set_connect_timeout(LDAP * ld, int timelimit)
-{
-    fprintf(stderr, "WARNING: Connect timeouts not supported in your LDAP library\n");
-}
-static void
-squid_ldap_memfree(char *p)
-{
-    free(p);
-}
-
-#endif
-
-#ifdef LDAP_API_FEATURE_X_OPENLDAP
-#if LDAP_VENDOR_VERSION > 194
-#define HAS_URI_SUPPORT 1
-#endif
-#endif
 
 int
 main(int argc, char **argv)
@@ -544,7 +414,7 @@ recover:
                             break;
                         }
                 if (connect_timeout)
-                    squid_ldap_set_connect_timeout(ld, connect_timeout);
+                    Ldap::SetConnectTimeout(ld, connect_timeout);
 
 #ifdef LDAP_VERSION3
                 if (version == -1) {
@@ -575,9 +445,9 @@ recover:
 #endif
                 }
 #endif
-                squid_ldap_set_timelimit(ld, timelimit);
-                squid_ldap_set_referrals(ld, !noreferrals);
-                squid_ldap_set_aliasderef(ld, aliasderef);
+                Ldap::SetTimeLimit(ld, timelimit);
+                Ldap::SetReferrals(ld, !noreferrals);
+                Ldap::SetAliasDeref(ld, aliasderef);
                 if (binddn && bindpasswd && *binddn && *bindpasswd) {
                     rc = ldap_simple_bind_s(ld, binddn, bindpasswd);
                     if (rc != LDAP_SUCCESS) {
@@ -613,7 +483,7 @@ recover:
         }
 
         if (ld != nullptr) {
-            if (!persistent || (squid_ldap_errno(ld) != LDAP_SUCCESS && squid_ldap_errno(ld) != LDAP_INVALID_CREDENTIALS)) {
+            if (!persistent || (Ldap::Errno(ld) != LDAP_SUCCESS && Ldap::Errno(ld) != LDAP_INVALID_CREDENTIALS)) {
                 ldap_unbind(ld);
                 ld = nullptr;
             } else {
@@ -784,7 +654,7 @@ searchLDAP(LDAP * ld, char *group, char *login, char *extension_dn)
         }
         userdn = ldap_get_dn(ld, entry);
         rc = searchLDAPGroup(ld, group, userdn, extension_dn);
-        squid_ldap_memfree(userdn);
+        Ldap::MemFree(userdn);
         return rc;
     } else if (userdnattr) {
         std::stringstream str;

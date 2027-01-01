@@ -13,6 +13,7 @@ ext_edirectory_userip_acl_SOURCES = \
 	ext_edirectory_userip_acl.cc
 
 ext_edirectory_userip_acl_LDADD = \
+	$(top_builddir)/lib/ldap/libldaputil.la \
 	$(COMPAT_LIB) \
 	$(LIBLDAP_LIBS) \
 	$(XTRA_LIBS)

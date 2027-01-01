@@ -59,13 +59,7 @@
 #ifdef HAVE_ARPA_INET_H
 #include <arpa/inet.h>
 #endif
-#define LDAP_DEPRECATED 1       /* Set flag for enabling classic ldap functions */
-#ifdef HAVE_LBER_H
-#include <lber.h>
-#endif
-#ifdef HAVE_LDAP_H
-#include <ldap.h>
-#endif
+#include "ldap/ldap.h"
 #ifdef HAVE_NETDB_H
 #include <netdb.h>
 #endif
